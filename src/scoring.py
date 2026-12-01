@@ -1,7 +1,10 @@
 import copy
+import re
 
 import gradebook
 import pictures
+
+_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 
 
 class AttemptError(ValueError):
@@ -27,8 +30,13 @@ def to_student_test(test, course_id):
         student_question = {
             "id": question["id"],
             "prompt": copy.deepcopy(question.get("prompt") or []),
-            "options": options,
+            "options": [] if question.get("type") == "calc" else options,
         }
+        if question.get("type") == "calc":
+            student_question["type"] = "calc"
+            student_question["expected"] = question.get("expected") or ""
+            student_question["tolerance"] = tolerance_percent(question.get("tolerance"), None)
+            student_question["unit"] = question.get("unit") or ""
         picture = question_image_path(course_id, test["id"], question)
         if picture:
             student_question["image"] = picture
@@ -74,6 +82,10 @@ def ready_to_publish(test):
     if not questions:
         return False
     for question in questions:
+        if question.get("type") == "calc":
+            if parse_number(question.get("expected")) is None:
+                return False
+            continue
         options = question.get("options") or []
         if len(options) < 2:
             return False
@@ -86,9 +98,82 @@ def score_attempt(test, answers):
     score = 0
     questions = test.get("questions") or []
     for question in questions:
-        if selection_matches(question, answers):
+        if question_correct(question, answers if isinstance(answers, dict) else {}):
             score += 1
     return {"score": score, "total": len(questions)}
+
+
+def question_correct(question, answers):
+    if question.get("type") == "calc":
+        typed = answers.get(question["id"])
+        if isinstance(typed, list):
+            typed = typed[0] if typed else ""
+        return accepts_number(question.get("expected"), question.get("tolerance"), typed)
+    return selection_matches(question, answers)
+
+
+def accepts_number(expected, tolerance, typed):
+    target = parse_number(expected)
+    student = parse_number(typed)
+    if target is None or student is None:
+        return False
+    if target == 0:
+        return student == 0
+    allowance = tolerance_percent(tolerance, None)
+    if allowance == 0:
+        return student == target
+    return abs(student - target) <= abs(target) * (allowance / 100.0)
+
+
+def tolerance_percent(value, previous):
+    kept = _whole_percent(previous)
+    if kept is None:
+        kept = 3
+    if value is None or (isinstance(value, str) and not str(value).strip()):
+        return kept
+    number = _whole_percent(value)
+    if number is None or number < 0 or number > 100:
+        return kept
+    return number
+
+
+def parse_number(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        if value != value or value in (float("inf"), float("-inf")):
+            return None
+        return float(value)
+    text = str(value).strip().replace(",", ".")
+    if not text or _NUMBER.fullmatch(text) is None:
+        return None
+    try:
+        number = float(text)
+    except ValueError:
+        return None
+    if number != number or number in (float("inf"), float("-inf")):
+        return None
+    return number
+
+
+def _whole_percent(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            number = float(text.replace(",", "."))
+        except ValueError:
+            return None
+    elif isinstance(value, (int, float)):
+        number = float(value)
+    else:
+        return None
+    if number != int(number):
+        return None
+    return int(number)
 
 
 def selection_matches(question, answers):

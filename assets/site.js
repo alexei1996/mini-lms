@@ -251,6 +251,20 @@
         figure.style.maxHeight = (question.imagePercent || 20) + "vh";
         block.append(figure);
       }
+      if (question.type === "calc") {
+        var answer = el("div", "calc-answer");
+        var field = document.createElement("input");
+        field.type = "text";
+        field.name = question.id;
+        field.dataset.calc = "1";
+        field.placeholder = "Число";
+        field.setAttribute("inputmode", "decimal");
+        answer.append(field);
+        if (question.unit) answer.append(el("span", "unit", question.unit));
+        block.append(answer);
+        form.append(block);
+        return;
+      }
       (question.options || []).forEach(function (option) {
         var choice = el("label", "choice");
         var box = document.createElement("input");
@@ -279,7 +293,10 @@
       event.preventDefault();
       var answers = {};
       (test.questions || []).forEach(function (question) {
-        answers[question.id] = [];
+        answers[question.id] = question.type === "calc" ? "" : [];
+      });
+      form.querySelectorAll("[data-calc]").forEach(function (field) {
+        answers[field.name] = field.value;
       });
       form.querySelectorAll("input[type=checkbox]:checked").forEach(function (box) {
         if (!answers[box.name]) answers[box.name] = [];
@@ -365,19 +382,41 @@
     var score = 0;
     var questions = [];
     (test.questions || []).forEach(function (question) {
-      var correct = [];
-      (question.options || []).forEach(function (option) {
-        if (option.correct) correct.push(option.id);
-      });
-      var chosen = answers[question.id] || [];
-      var same = chosen.length === correct.length;
-      chosen.forEach(function (id) {
-        if (correct.indexOf(id) < 0) same = false;
-      });
+      var same = false;
+      if (question.type === "calc") {
+        same = acceptsNumber(question.expected, question.tolerance, answers[question.id]);
+      } else {
+        var correct = [];
+        (question.options || []).forEach(function (option) {
+          if (option.correct) correct.push(option.id);
+        });
+        var chosen = answers[question.id] || [];
+        same = chosen.length === correct.length;
+        chosen.forEach(function (id) {
+          if (correct.indexOf(id) < 0) same = false;
+        });
+      }
       if (same) score += 1;
       questions.push({ id: question.id, ok: same });
     });
     return { score: score, total: (test.questions || []).length, questions: questions };
+  }
+
+  function acceptsNumber(expected, tolerance, typed) {
+    var target = parseNumber(expected);
+    var student = parseNumber(typed);
+    if (target === null || student === null) return false;
+    if (target === 0) return student === 0;
+    var allowance = tolerance === 0 || tolerance ? Number(tolerance) : 3;
+    if (allowance === 0) return student === target;
+    return Math.abs(student - target) <= Math.abs(target) * (allowance / 100);
+  }
+
+  function parseNumber(value) {
+    var text = String(value == null ? "" : value).trim().replace(",", ".");
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return null;
+    var number = Number(text);
+    return Number.isFinite(number) ? number : null;
   }
 
   function markQuestions(form, result) {

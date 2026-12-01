@@ -266,7 +266,7 @@
       }).then(function (result) {
         notice = result.ok
           ? "Тест сохранён."
-          : "В каждом вопросе нужно хотя бы два варианта и один верный.";
+          : "В тестовом вопросе нужно два варианта и один верный. В расчётной задаче нужно ожидаемое число.";
         showCourses();
       });
     }
@@ -301,14 +301,32 @@
     return card;
   }
 
+  function questionLabel(index, type) {
+    var name = type === "calc" ? "расчётная задача" : "тестовый вопрос";
+    return "Вопрос " + (index + 1) + " — " + name;
+  }
+
   function questionFold(question, index) {
-    return fold("question-" + question.id, "Вопрос " + (index + 1), [questionEditor(question, index)]);
+    return fold("question-" + question.id, questionLabel(index, question.type), [questionEditor(question, index)]);
   }
 
   function questionEditor(question, index) {
     var block = el("fieldset", "question");
     block.dataset.question = question.id;
-    block.append(el("legend", null, "Вопрос " + (index + 1)));
+    block.append(el("legend", null, questionLabel(index, question.type)));
+    var kindLabel = el("label", null, "Тип вопроса");
+    var kind = document.createElement("select");
+    kind.className = "question-kind";
+    kind.dataset.kind = "1";
+    [["choice", "Тестовый вопрос"], ["calc", "Расчётная задача"]].forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item[0];
+      option.textContent = item[1];
+      kind.append(option);
+    });
+    kind.value = question.type === "calc" ? "calc" : "choice";
+    kindLabel.append(kind);
+    block.append(kindLabel);
     var removeQuestion = el("button", "button button-quiet", "Удалить вопрос");
     removeQuestion.type = "button";
     removeQuestion.addEventListener("click", function () {
@@ -352,16 +370,57 @@
     });
     var countRow = el("div", "row");
     countRow.append(count, applyCount);
-    block.append(options, countRow);
+    var calc = el("div", "row");
+    var expected = document.createElement("input");
+    expected.type = "text";
+    expected.dataset.expected = "1";
+    expected.placeholder = "Ожидаемое число";
+    expected.value = question.expected || "";
+    var tolerance = document.createElement("input");
+    tolerance.type = "number";
+    tolerance.dataset.tolerance = "1";
+    tolerance.min = "0";
+    tolerance.max = "100";
+    tolerance.step = "1";
+    tolerance.placeholder = "3";
+    tolerance.setAttribute("aria-label", "Допуск, %");
+    if (question.tolerance === 0 || question.tolerance) tolerance.value = String(question.tolerance);
+    var unit = document.createElement("input");
+    unit.type = "text";
+    unit.dataset.unit = "1";
+    unit.placeholder = "Единица";
+    unit.value = question.unit || "";
+    calc.append(expected, tolerance, unit);
+    function applyKind() {
+      var calcOn = kind.value === "calc";
+      calc.hidden = !calcOn;
+      options.hidden = calcOn;
+      countRow.hidden = calcOn;
+    }
+    kind.addEventListener("change", function () {
+      applyKind();
+      var details = block.closest("details");
+      if (!details || !details.parentElement) return;
+      var position = Array.prototype.indexOf.call(details.parentElement.children, details);
+      var text = questionLabel(position, kind.value);
+      var summary = details.querySelector("summary");
+      if (summary) summary.textContent = text;
+      var legend = block.querySelector("legend");
+      if (legend) legend.textContent = text;
+    });
+    applyKind();
+    block.append(options, countRow, calc);
     return block;
   }
 
   function renumberQuestions(list) {
     Array.prototype.forEach.call(list.children, function (fold, index) {
       var summary = fold.querySelector("summary");
-      if (summary) summary.textContent = "Вопрос " + (index + 1);
+      var kind = fold.querySelector("[data-kind]");
+      var text = questionLabel(index, kind ? kind.value : "choice");
+      if (summary) summary.textContent = text;
       var legend = fold.querySelector("legend");
-      if (legend) legend.textContent = "Вопрос " + (index + 1);
+      if (legend) legend.textContent = text;
     });
   }
 
@@ -519,9 +578,13 @@
       });
       questions.push({
         id: block.dataset.question,
+        type: block.querySelector("[data-kind]").value,
         prompt: prompt,
         image: block.dataset.image || "",
         imagePercent: block.querySelector(".question-picture [data-percent]").value,
+        expected: block.querySelector("[data-expected]").value,
+        tolerance: block.querySelector("[data-tolerance]").value,
+        unit: block.querySelector("[data-unit]").value,
         options: options,
       });
     });

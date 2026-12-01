@@ -308,6 +308,17 @@ textarea {
   width: 5.5rem;
 }
 
+.calc-answer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.calc-answer input {
+  width: 12rem;
+}
+
 .question {
   border-top: 2px solid #b7ad9c;
   margin-top: 0.8rem;
@@ -329,5 +340,13 @@ textarea {
 }
 
 select, textarea { font: inherit; }
+
+select.question-kind {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 2px solid #b7ad9c;
+  border-radius: 0.5rem;
+  background: #fff;
+}
 
 .test-form { max-width: none; }

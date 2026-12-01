@@ -266,13 +266,21 @@ def normalize_questions(raw, previous=None):
         if "/" in image or "\\" in image:
             image = ""
         old = earlier.get(question_id, {})
-        questions.append({
+        kind = "calc" if item.get("type") == "calc" else "choice"
+        stored = {
             "id": question_id,
+            "type": kind,
             "prompt": normalize_prompt(item.get("prompt")),
             "image": image,
             "imagePercent": pictures.picture_percent(item.get("imagePercent"), old.get("imagePercent")),
             "options": normalize_options(item.get("options"), old.get("options")),
-        })
+        }
+        if kind == "calc":
+            expected = str(item.get("expected") or "").strip()
+            stored["expected"] = expected
+            stored["tolerance"] = scoring.tolerance_percent(item.get("tolerance"), old.get("tolerance"))
+            stored["unit"] = " ".join(str(item.get("unit") or "").split())
+        questions.append(stored)
     return questions
 
 

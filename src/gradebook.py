@@ -86,15 +86,22 @@ def fit_sheet_name(name):
 
 
 def question_material(question):
-    return {
+    material = {
         "prompt": question.get("prompt") or [],
         "image": question.get("image") or "",
-        "options": [{
-            "text": option.get("text") or "",
-            "image": option.get("image") or "",
-            "correct": bool(option.get("correct")),
-        } for option in question.get("options") or []],
     }
+    if question.get("type") == "calc":
+        material["type"] = "calc"
+        material["expected"] = str(question.get("expected") or "")
+        material["tolerance"] = question.get("tolerance")
+        material["unit"] = question.get("unit") or ""
+        return material
+    material["options"] = [{
+        "text": option.get("text") or "",
+        "image": option.get("image") or "",
+        "correct": bool(option.get("correct")),
+    } for option in question.get("options") or []]
+    return material
 
 
 def clean_name(value):
