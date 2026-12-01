@@ -253,11 +253,13 @@
       }
       if (question.type === "calc") {
         var answer = el("div", "calc-answer");
+        answer.append(el("span", "calc-label", "Ответ"));
         var field = document.createElement("input");
         field.type = "text";
         field.name = question.id;
         field.dataset.calc = "1";
         field.placeholder = "Число";
+        field.setAttribute("aria-label", "Ответ");
         field.setAttribute("inputmode", "decimal");
         answer.append(field);
         if (question.unit) answer.append(el("span", "unit", question.unit));
