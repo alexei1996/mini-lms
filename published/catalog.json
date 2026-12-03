@@ -1462,7 +1462,7 @@
                 "correct": false
               }
             ],
-            "image": "tests/published/c2/t5/q3-l4-shapes.png",
+            "image": "tests/published/c2/t5/q3-8665434e07e1a50d.png",
             "imagePercent": 40,
             "imageAlign": "center"
           },
@@ -1616,9 +1616,9 @@
             "expected": "0.8",
             "tolerance": 3,
             "unit": "мА",
-            "image": "tests/published/c2/t5/q8-l4-rde.png",
+            "image": "tests/published/c2/t5/q8-cdb0eceafabb7a53.png",
             "imagePercent": 40,
-            "imageAlign": "left"
+            "imageAlign": "center"
           },
           {
             "id": "q9",
@@ -1698,9 +1698,9 @@
                 "correct": false
               }
             ],
-            "image": "tests/published/c2/t5/q10-l4-gcd.png",
+            "image": "tests/published/c2/t5/q10-4da1dee995b583f8.png",
             "imagePercent": 40,
-            "imageAlign": "left"
+            "imageAlign": "center"
           }
         ]
       }
