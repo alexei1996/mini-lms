@@ -2033,7 +2033,7 @@
             "type": "calc",
             "expected": "7",
             "tolerance": 3,
-            "unit": "%"
+            "unit": ""
           },
           {
             "id": "q10",
@@ -2047,7 +2047,7 @@
             "type": "calc",
             "expected": "4.08",
             "tolerance": 3,
-            "unit": "%",
+            "unit": "",
             "image": "tests/published/c2/t4/q10-849c173ad2360c3f.png",
             "imagePercent": 20,
             "imageAlign": "center"
