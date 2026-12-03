@@ -211,6 +211,21 @@ button.button {
   background: #fff;
 }
 
+.question-picture .option-preview {
+  margin-top: 0.6rem;
+}
+
+.question-picture .option-preview img {
+  max-width: 100%;
+  max-height: 22rem;
+}
+
+.question-picture .option-preview img.is-centered,
+.test-picture.is-centered {
+  margin-left: auto;
+  margin-right: auto;
+}
+
 .thumbs img {
   flex: 0 0 auto;
   height: 4.5rem;

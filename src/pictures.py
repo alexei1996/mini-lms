@@ -1,3 +1,7 @@
+def picture_align(value):
+    return "center" if value == "center" else "left"
+
+
 def picture_percent(value, previous):
     kept = _whole(previous)
     if kept is None:

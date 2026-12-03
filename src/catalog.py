@@ -273,6 +273,7 @@ def normalize_questions(raw, previous=None):
             "prompt": normalize_prompt(item.get("prompt")),
             "image": image,
             "imagePercent": pictures.picture_percent(item.get("imagePercent"), old.get("imagePercent")),
+            "imageAlign": pictures.picture_align(item.get("imageAlign")),
             "options": normalize_options(item.get("options"), old.get("options")),
         }
         if kind == "calc":

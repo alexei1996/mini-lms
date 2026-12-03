@@ -249,6 +249,7 @@
         figure.src = question.image;
         figure.alt = "";
         figure.style.maxHeight = (question.imagePercent || 20) + "vh";
+        if (question.imageAlign === "center") figure.classList.add("is-centered");
         block.append(figure);
       }
       if (question.type === "calc") {

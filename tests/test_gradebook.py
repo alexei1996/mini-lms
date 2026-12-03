@@ -55,6 +55,12 @@ class GradebookTest(unittest.TestCase):
         edited["questions"][0]["options"][1]["correct"] = True
         self.assertFalse(gradebook.continues_sheet(original, edited))
 
+    def test_centering_a_picture_keeps_the_sheet(self):
+        original = sample_test()
+        centered = sample_test()
+        centered["questions"][0]["imageAlign"] = "center"
+        self.assertTrue(gradebook.continues_sheet(original, centered))
+
     def test_first_row_creates_the_sheet_and_the_header(self):
         test = sample_test()
         payload = gradebook.grade_payload("Химия", test, "Анна", 1)

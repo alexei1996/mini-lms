@@ -29,7 +29,7 @@ SLIDE_DIR = DATA / "slide-images"
 TEST_IMAGE_DIR = DATA / "test-images"
 ATTEMPTS_FILE = DATA / "attempts.json"
 SLIDE_URL = re.compile(r"^/api/slide/([^/]+)/([^/]+)/(\d+)\.png$")
-TEST_IMAGE_URL = re.compile(r"^/api/test-image/([a-f0-9]{16}\.(?:png|jpg))$")
+TEST_IMAGE_URL = re.compile(r"^/api/test-image/([a-z0-9][a-z0-9-]{0,63}\.(?:png|jpg))$")
 SESSIONS = set()
 
 

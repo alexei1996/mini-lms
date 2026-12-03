@@ -347,7 +347,7 @@
       fragments.append(fragmentEditor({ type: "text", text: "" }));
     });
     block.append(fragments, addFragment);
-    var picture = questionPicture(question.image || "", question.imagePercent);
+    var picture = questionPicture(question.image || "", question.imagePercent, question.imageAlign);
     block.dataset.image = question.image || "";
     picture.onImage = function (id) { block.dataset.image = id; };
     block.append(picture);
@@ -424,19 +424,33 @@
     });
   }
 
-  function questionPicture(imageId, percent) {
-    var row = el("div", "row question-picture");
+  function questionPicture(imageId, percent, align) {
+    var row = el("div", "question-picture");
+    var controls = el("div", "row");
     var file = document.createElement("input");
     file.type = "file";
     file.accept = "image/png,image/jpeg";
+    var place = document.createElement("select");
+    place.dataset.align = "1";
+    [["left", "Слева"], ["center", "По центру"]].forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item[0];
+      option.textContent = item[1];
+      place.append(option);
+    });
+    place.value = align === "center" ? "center" : "left";
     var preview = el("div", "option-preview");
     var caption = el("p", null, "");
     var thumb = document.createElement("img");
     thumb.alt = "Картинка вопроса";
+    function applyPlace() {
+      thumb.classList.toggle("is-centered", place.value === "center");
+    }
     function showImage(src) {
       thumb.src = src;
       caption.textContent = "Эту картинку ученик увидит под текстом вопроса";
       if (!preview.contains(thumb)) preview.prepend(thumb);
+      applyPlace();
     }
     function showEmpty() {
       thumb.removeAttribute("src");
@@ -445,6 +459,13 @@
       row.onImage("");
     }
     row.onImage = function () {};
+    thumb.addEventListener("load", function () {
+      if (thumb.getAttribute("src")) caption.textContent = "Эту картинку ученик увидит под текстом вопроса";
+    });
+    thumb.addEventListener("error", function () {
+      caption.textContent = "Картинку не удалось открыть.";
+    });
+    place.addEventListener("change", applyPlace);
     if (imageId) showImage("/api/test-image/" + imageId);
     else showEmpty();
     file.addEventListener("change", function () {
@@ -461,7 +482,8 @@
       reader.readAsDataURL(image);
     });
     preview.append(caption);
-    row.append(file, percentField(percent), preview);
+    controls.append(file, percentField(percent), place);
+    row.append(controls, preview);
     return row;
   }
 
@@ -582,6 +604,7 @@
         prompt: prompt,
         image: block.dataset.image || "",
         imagePercent: block.querySelector(".question-picture [data-percent]").value,
+        imageAlign: block.querySelector(".question-picture [data-align]").value,
         expected: block.querySelector("[data-expected]").value,
         tolerance: block.querySelector("[data-tolerance]").value,
         unit: block.querySelector("[data-unit]").value,

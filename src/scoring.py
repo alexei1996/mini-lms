@@ -41,6 +41,7 @@ def to_student_test(test, course_id):
         if picture:
             student_question["image"] = picture
             student_question["imagePercent"] = pictures.picture_percent(question.get("imagePercent"), None)
+            student_question["imageAlign"] = pictures.picture_align(question.get("imageAlign"))
         questions.append(student_question)
     return {
         "id": test["id"],
