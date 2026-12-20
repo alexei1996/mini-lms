@@ -223,7 +223,7 @@ def add_test(course, title):
     return test
 
 
-def save_test(course, test_id, title, allow_retake, questions, published):
+def save_test(course, test_id, title, allow_retake, questions, published, refresh_sheet=False):
     test = find_test(course, test_id)
     updated_questions = normalize_questions(questions, test.get("questions"))
     if published and not scoring.ready_to_publish({"questions": updated_questions}):
@@ -232,7 +232,7 @@ def save_test(course, test_id, title, allow_retake, questions, published):
     test["allowRetake"] = bool(allow_retake)
     test["questions"] = updated_questions
     test["published"] = bool(published)
-    if published:
+    if published and (refresh_sheet or not test.get("gradeEdition")):
         edition = gradebook.grade_edition(test)
         if edition != test.get("gradeEdition") or not test.get("gradePublishedOn"):
             test["gradePublishedOn"] = _moscow_day()
@@ -341,6 +341,15 @@ def set_published(course, presentation_id, published):
     for presentation in course["presentations"]:
         if presentation["id"] == presentation_id:
             presentation["published"] = bool(published)
+            return presentation
+    raise KeyError(presentation_id)
+
+
+def rename_presentation(course, presentation_id, title):
+    cleaned = " ".join(str(title or "").split()) or "Презентация"
+    for presentation in course["presentations"]:
+        if presentation["id"] == presentation_id:
+            presentation["title"] = cleaned
             return presentation
     raise KeyError(presentation_id)
 

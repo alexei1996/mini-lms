@@ -216,6 +216,16 @@ class Handler(SimpleHTTPRequestHandler):
             except KeyError:
                 self.respond({"error": "missing"}, 404)
                 return
+        elif path == "/api/presentations/title":
+            try:
+                catalog.rename_presentation(
+                    course,
+                    body.get("presentationId", ""),
+                    body.get("title", ""),
+                )
+            except KeyError:
+                self.respond({"error": "missing"}, 404)
+                return
         elif path == "/api/section":
             try:
                 catalog.set_section(
@@ -234,6 +244,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         elif path == "/api/tests/save":
             try:
+                previous = catalog.find_test(course, body.get("testId", "")).get("gradeEdition")
                 test = catalog.save_test(
                     course,
                     body.get("testId", ""),
@@ -241,6 +252,7 @@ class Handler(SimpleHTTPRequestHandler):
                     body.get("allowRetake", True),
                     body.get("questions") or [],
                     body.get("published"),
+                    bool(body.get("refreshSheet")),
                 )
             except KeyError:
                 self.respond({"error": "missing"}, 404)
@@ -248,6 +260,12 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError:
                 self.respond({"error": "incomplete"}, 400)
                 return
+            save_courses(items)
+            self.respond({
+                "ok": True,
+                "sheetUpdated": bool(body.get("refreshSheet")) and test.get("gradeEdition") != previous,
+            })
+            return
         elif path == "/api/delete":
             self.delete(body, items, course)
             return

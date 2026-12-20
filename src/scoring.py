@@ -47,7 +47,7 @@ def to_student_test(test, course_id):
         "id": test["id"],
         "title": test.get("title") or "Тест",
         "allowRetake": bool(test.get("allowRetake", True)),
-        "edition": gradebook.grade_edition(test),
+        "edition": gradebook.sheet_edition(test),
         "publishedOn": test.get("gradePublishedOn") or "",
         "questions": questions,
     }

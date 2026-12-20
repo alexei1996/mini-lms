@@ -17,6 +17,11 @@ def grade_edition(test):
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
+def sheet_edition(test):
+    stored = str(test.get("gradeEdition") or "").strip()
+    return stored or grade_edition(test)
+
+
 def continues_sheet(previous, published):
     return grade_edition(previous) == grade_edition(published)
 
@@ -31,7 +36,7 @@ def grade_payload(course_title, test, name, score):
         "total": len(test.get("questions") or []),
         "courseTitle": clean_name(course_title) or "Курс",
         "testTitle": clean_name(test.get("title")) or "Тест",
-        "edition": grade_edition(test),
+        "edition": sheet_edition(test),
         "allowRetake": bool(test.get("allowRetake", True)),
         "publishedOn": test.get("gradePublishedOn") or "",
     }

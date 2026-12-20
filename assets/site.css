@@ -158,6 +158,10 @@ button.button {
   margin: 0.8rem 0;
 }
 
+.row > .message {
+  flex: 1 0 100%;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -167,6 +171,12 @@ button.button {
   margin-top: 0.6rem;
   min-width: 0;
   max-width: 100%;
+}
+
+.presentation-title {
+  flex: 1 1 16rem;
+  width: auto;
+  min-width: 12rem;
 }
 
 .file-button {

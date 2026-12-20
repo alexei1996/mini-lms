@@ -68,8 +68,57 @@
     return link;
   }
 
-  var notice = "";
+  var feedback = null;
   var opened = {};
+
+  function markOpen(place) {
+    if (!place || !place.courseId) return;
+    opened["course-" + place.courseId] = true;
+    if (place.kind === "presentation" || place.kind === "presentations") {
+      opened["presentations-" + place.courseId] = true;
+    }
+    if (place.kind === "announce") opened["announce-" + place.courseId] = true;
+    if (place.kind === "method") opened["materials-" + place.courseId] = true;
+    if (place.kind === "test" || place.kind === "tests") {
+      opened["tests-" + place.courseId] = true;
+      if (place.kind === "test") opened["test-" + place.courseId + "-" + place.id] = true;
+    }
+  }
+
+  function feedbackNote() {
+    var line = el("p", "message", feedback.text);
+    line.dataset.feedback = "1";
+    return line;
+  }
+
+  function here(courseId, kind, id) {
+    return feedback && feedback.place &&
+      feedback.place.courseId === courseId &&
+      feedback.place.kind === kind &&
+      (feedback.place.id || "") === (id || "");
+  }
+
+  function showFeedback(text, place) {
+    feedback = { text: text, place: place };
+    markOpen(place);
+    showCourses();
+  }
+
+  function busy(button, label, place, work) {
+    if (button.disabled) return;
+    var previous = button.textContent;
+    button.disabled = true;
+    button.textContent = label;
+    Promise.resolve().then(work).then(function (text) {
+      button.disabled = false;
+      button.textContent = previous;
+      showFeedback(text, place);
+    }, function () {
+      button.disabled = false;
+      button.textContent = previous;
+      showFeedback("Не удалось сохранить.", place);
+    });
+  }
 
   function showCourses() {
     Promise.all([api("/api/courses"), api("/api/attempts")]).then(function (results) {
@@ -87,10 +136,6 @@
         api("/api/logout", {}).then(function () { showLogin(); });
       });
       root.append(logout);
-      if (notice) {
-        root.append(el("p", "message", notice));
-        notice = "";
-      }
 
       var form = el("form", "stack");
       var title = document.createElement("input");
@@ -101,16 +146,24 @@
       form.append(title, create);
       form.addEventListener("submit", function (event) {
         event.preventDefault();
-        api("/api/courses", { title: title.value }).then(function (created) {
-          if (created.ok) showCourses();
+        busy(create, "Создаю…", { courseId: "", kind: "courses" }, function () {
+          return api("/api/courses", { title: title.value }).then(function (created) {
+            if (!created.ok) throw new Error("course");
+            return "Курс создан.";
+          });
         });
       });
       root.append(form);
+      if (feedback && feedback.place && feedback.place.kind === "courses") {
+        root.append(feedbackNote());
+      }
 
       result.payload.forEach(function (course) {
         root.append(courseCard(course, attempts));
       });
       root.append(homeLink());
+      var shown = root.querySelector("[data-feedback]");
+      if (shown) shown.scrollIntoView({ block: "nearest" });
     });
   }
 
@@ -118,16 +171,23 @@
     var tools = el("div", "row");
     tools.append(removeButton("Удалить курс «" + course.title + "»?", {
       courseId: course.id,
-    }));
+    }, { courseId: "", kind: "courses" }));
     var link = el("a", "text-link", "Ссылка для ученика");
     link.href = "course.html?course=" + encodeURIComponent(course.id);
     tools.append(link);
-    var presentations = [uploadControl(course)];
+    var presentations = [];
+    if (here(course.id, "presentations")) presentations.push(feedbackNote());
+    presentations.push(uploadControl(course));
     if (course.presentations.length === 0) {
       var add = el("button", "button", "Добавить подготовленную презентацию");
       add.type = "button";
       add.addEventListener("click", function () {
-        api("/api/presentations", { courseId: course.id }).then(showCourses);
+        busy(add, "Создаю…", { courseId: course.id, kind: "presentations" }, function () {
+          return api("/api/presentations", { courseId: course.id }).then(function (result) {
+            if (!result.ok) throw new Error("presentation");
+            return "Презентация добавлена.";
+          });
+        });
       });
       presentations.push(add);
     }
@@ -157,22 +217,49 @@
 
   function presentationRow(course, presentation) {
     var row = el("div", "row");
+    var title = document.createElement("input");
+    title.className = "presentation-title";
+    title.value = presentation.title || "";
+    title.setAttribute("aria-label", "Название презентации");
+    var saveTitle = el("button", "button", "Сохранить название");
+    saveTitle.type = "button";
+    var titlePlace = { courseId: course.id, kind: "presentation", id: presentation.id };
+    saveTitle.addEventListener("click", function () {
+      busy(saveTitle, "Сохраняю…", titlePlace, function () {
+        return api("/api/presentations/title", {
+          courseId: course.id,
+          presentationId: presentation.id,
+          title: title.value,
+        }).then(function (result) {
+          if (!result.ok) throw new Error("title");
+          return "Название презентации сохранено.";
+        });
+      });
+    });
+    row.append(title, saveTitle);
     var state = presentation.published ? "Опубликована" : "Черновик";
-    row.append(el("p", null, presentation.title + " — " + state));
+    row.append(el("p", null, state));
     var toggle = el("button", "button", presentation.published ? "Снять с публикации" : "Опубликовать");
     toggle.type = "button";
+    var nextPublished = !presentation.published;
     toggle.addEventListener("click", function () {
-      api("/api/publish", {
-        courseId: course.id,
-        presentationId: presentation.id,
-        published: !presentation.published,
-      }).then(showCourses);
+      busy(toggle, nextPublished ? "Публикую…" : "Снимаю с публикации…", titlePlace, function () {
+        return api("/api/publish", {
+          courseId: course.id,
+          presentationId: presentation.id,
+          published: nextPublished,
+        }).then(function (result) {
+          if (!result.ok) throw new Error("publish");
+          return nextPublished ? "Презентация опубликована." : "Презентация снята с публикации.";
+        });
+      });
     });
     row.append(toggle);
     row.append(removeButton("Удалить презентацию «" + presentation.title + "»?", {
       courseId: course.id,
       presentationId: presentation.id,
-    }));
+    }, { courseId: course.id, kind: "presentations" }));
+    if (here(course.id, "presentation", presentation.id)) row.append(feedbackNote());
     if (presentation.slides && presentation.slides.length) {
       var thumbs = el("div", "thumbs");
       presentation.slides.forEach(function (src, index) {
@@ -194,10 +281,16 @@
     var create = el("button", "button", "Создать тест");
     create.type = "button";
     create.addEventListener("click", function () {
-      api("/api/tests", { courseId: course.id, title: title.value }).then(showCourses);
+      busy(create, "Создаю…", { courseId: course.id, kind: "tests" }, function () {
+        return api("/api/tests", { courseId: course.id, title: title.value }).then(function (result) {
+          if (!result.ok) throw new Error("test");
+          return "Тест создан.";
+        });
+      });
     });
     createRow.append(title, create);
     block.append(createRow);
+    if (here(course.id, "tests")) block.append(feedbackNote());
     if (!course.tests || course.tests.length === 0) {
       block.append(el("p", "empty", "Тестов пока нет."));
       return block;
@@ -221,7 +314,7 @@
     head.append(removeButton("Удалить тест «" + (test.title || "Тест") + "»?", {
       courseId: course.id,
       testId: test.id,
-    }));
+    }, { courseId: course.id, kind: "tests" }));
     card.append(head);
     var retake = document.createElement("input");
     retake.type = "checkbox";
@@ -253,28 +346,49 @@
     });
     var save = el("button", "button", "Сохранить");
     save.type = "button";
+    var refresh = el("button", "button", "Сохранить и обновить таблицу");
+    refresh.type = "button";
     var publish = el("button", "button", test.published ? "Снять с публикации" : "Опубликовать");
     publish.type = "button";
-    function send(published) {
-      api("/api/tests/save", {
-        courseId: course.id,
-        testId: test.id,
-        title: title.value,
-        allowRetake: retake.checked,
-        questions: readQuestions(questions),
-        published: published,
-      }).then(function (result) {
-        notice = result.ok
-          ? "Тест сохранён."
-          : "В тестовом вопросе нужно два варианта и один верный. В расчётной задаче нужно ожидаемое число.";
-        showCourses();
+    var testPlace = { courseId: course.id, kind: "test", id: test.id };
+    function send(published, refreshSheet, button, busyLabel, naming) {
+      busy(button, busyLabel, testPlace, function () {
+        return api("/api/tests/save", {
+          courseId: course.id,
+          testId: test.id,
+          title: title.value,
+          allowRetake: retake.checked,
+          questions: readQuestions(questions),
+          published: published,
+          refreshSheet: !!refreshSheet,
+        }).then(function (result) {
+          if (!result.ok) {
+            return "В тестовом вопросе нужно два варианта и один верный. В расчётной задаче нужно ожидаемое число.";
+          }
+          if (naming === "publish") {
+            return published ? "Тест опубликован." : "Тест снят с публикации.";
+          }
+          if (result.payload && result.payload.sheetUpdated) {
+            return "Тест сохранён. Новые сдачи пойдут в новую таблицу.";
+          }
+          return "Тест сохранён. Таблица с оценками остаётся прежней.";
+        });
       });
     }
-    save.addEventListener("click", function () { send(test.published); });
-    publish.addEventListener("click", function () { send(!test.published); });
+    save.addEventListener("click", function () {
+      send(test.published, false, save, "Сохраняю…", "save");
+    });
+    refresh.addEventListener("click", function () {
+      send(test.published, true, refresh, "Сохраняю…", "refresh");
+    });
+    publish.addEventListener("click", function () {
+      var next = !test.published;
+      send(next, false, publish, next ? "Публикую…" : "Снимаю с публикации…", "publish");
+    });
     var actions = el("div", "row");
-    actions.append(add, save, publish);
+    actions.append(add, save, refresh, publish);
     card.append(actions);
+    if (here(course.id, "test", test.id)) card.append(feedbackNote());
     var mine = (attempts || []).filter(function (attempt) {
       return attempt.courseId === course.id && attempt.testId === test.id;
     });
@@ -443,6 +557,9 @@
     var caption = el("p", null, "");
     var thumb = document.createElement("img");
     thumb.alt = "Картинка вопроса";
+    var removePicture = el("button", "button button-quiet", "Удалить картинку");
+    removePicture.type = "button";
+    removePicture.hidden = true;
     function applyPlace() {
       thumb.classList.toggle("is-centered", place.value === "center");
     }
@@ -450,12 +567,15 @@
       thumb.src = src;
       caption.textContent = "Эту картинку ученик увидит под текстом вопроса";
       if (!preview.contains(thumb)) preview.prepend(thumb);
+      removePicture.hidden = false;
       applyPlace();
     }
     function showEmpty() {
       thumb.removeAttribute("src");
       if (preview.contains(thumb)) preview.removeChild(thumb);
       caption.textContent = "Картинки к вопросу нет.";
+      removePicture.hidden = true;
+      file.value = "";
       row.onImage("");
     }
     row.onImage = function () {};
@@ -466,6 +586,9 @@
       caption.textContent = "Картинку не удалось открыть.";
     });
     place.addEventListener("change", applyPlace);
+    removePicture.addEventListener("click", function () {
+      showEmpty();
+    });
     if (imageId) showImage("/api/test-image/" + imageId);
     else showEmpty();
     file.addEventListener("change", function () {
@@ -482,7 +605,7 @@
       reader.readAsDataURL(image);
     });
     preview.append(caption);
-    controls.append(file, percentField(percent), place);
+    controls.append(file, percentField(percent), place, removePicture);
     row.append(controls, preview);
     return row;
   }
@@ -538,15 +661,22 @@
     var caption = el("p", null, "");
     var thumb = document.createElement("img");
     thumb.alt = "Картинка варианта";
+    var removePicture = el("button", "button button-quiet", "Удалить картинку");
+    removePicture.type = "button";
+    removePicture.hidden = true;
     function showImage(src) {
       thumb.src = src;
       caption.textContent = "Ученик увидит эту картинку";
       if (!preview.contains(thumb)) preview.prepend(thumb);
+      removePicture.hidden = false;
     }
     function showEmpty() {
       thumb.removeAttribute("src");
       if (preview.contains(thumb)) preview.removeChild(thumb);
       caption.textContent = "Картинки нет. Ученик увидит только текст.";
+      removePicture.hidden = true;
+      file.value = "";
+      delete row.dataset.image;
     }
     if (option.image) showImage("/api/test-image/" + option.image);
     else showEmpty();
@@ -563,6 +693,9 @@
       };
       reader.readAsDataURL(image);
     });
+    removePicture.addEventListener("click", function () {
+      showEmpty();
+    });
     preview.append(caption);
     var height = percentField(option.imagePercent);
     var removeOption = el("button", "button button-quiet", "Удалить вариант");
@@ -574,7 +707,7 @@
       var count = list.parentElement.querySelector("input[type=number]");
       if (count) count.value = String(Math.max(list.children.length, 2));
     });
-    row.append(text, correctLabel, file, height, removeOption, preview);
+    row.append(text, correctLabel, file, height, removePicture, removeOption, preview);
     return row;
   }
 
@@ -626,15 +759,25 @@
     var save = el("button", "button", "Сохранить");
     save.type = "button";
     save.addEventListener("click", function () {
-      sendSection(course.id, section.id, editor.value(), section.published);
+      sendSection(course.id, section.id, editor.value(), section.published, save, "Сохраняю…", "save");
     });
     var toggle = el("button", "button", section.published ? "Снять с публикации" : "Опубликовать");
     toggle.type = "button";
+    var sectionNext = !section.published;
     toggle.addEventListener("click", function () {
-      sendSection(course.id, section.id, editor.value(), !section.published);
+      sendSection(
+        course.id,
+        section.id,
+        editor.value(),
+        sectionNext,
+        toggle,
+        sectionNext ? "Публикую…" : "Снимаю с публикации…",
+        "publish"
+      );
     });
     row.append(save, toggle);
     block.append(editor.bar, editor.area, row);
+    if (here(course.id, section.id)) block.append(feedbackNote());
     return block;
   }
 
@@ -687,24 +830,35 @@
     };
   }
 
-  function sendSection(courseId, sectionId, text, published) {
-    api("/api/section", {
-      courseId: courseId,
-      sectionId: sectionId,
-      text: text,
-      published: published,
-    }).then(function (result) {
-      notice = result.ok ? "Текст раздела сохранён." : "Не удалось сохранить раздел.";
-      showCourses();
+  function sendSection(courseId, sectionId, text, published, button, busyLabel, naming) {
+    busy(button, busyLabel, { courseId: courseId, kind: sectionId }, function () {
+      return api("/api/section", {
+        courseId: courseId,
+        sectionId: sectionId,
+        text: text,
+        published: published,
+      }).then(function (result) {
+        if (!result.ok) return "Не удалось сохранить раздел.";
+        if (naming === "publish") {
+          return published ? "Раздел опубликован." : "Раздел снят с публикации.";
+        }
+        return "Текст раздела сохранён.";
+      });
     });
   }
 
-  function removeButton(question, body) {
+  function removeButton(question, body, place) {
     var button = el("button", "button button-quiet", "Удалить");
     button.type = "button";
     button.addEventListener("click", function () {
+      if (button.disabled) return;
       if (!window.confirm(question)) return;
-      api("/api/delete", body).then(showCourses);
+      busy(button, "Удаляю…", place, function () {
+        return api("/api/delete", body).then(function (result) {
+          if (!result.ok) throw new Error("delete");
+          return "Удалено.";
+        });
+      });
     });
     return button;
   }
@@ -717,9 +871,12 @@
     input.addEventListener("change", function () {
       var file = input.files && input.files[0];
       if (!file) return;
+      if (input.disabled) return;
+      input.disabled = true;
       var wait = el("p", "message", "Готовим картинки слайдов. Это может занять минуту.");
       label.after(wait);
       var reader = new FileReader();
+      var place = { courseId: course.id, kind: "presentations" };
       reader.onload = function () {
         var encoded = String(reader.result).split(",")[1];
         api("/api/upload", {
@@ -727,11 +884,16 @@
           filename: file.name,
           contentBase64: encoded,
         }).then(function (result) {
-          if (result.ok) notice = "";
+          input.disabled = false;
+          if (result.ok) showFeedback("Слайды готовы.", place);
           else if (result.payload && result.payload.error === "render") {
-            notice = "Не удалось нарисовать слайды. Закройте PowerPoint и загрузите файл ещё раз.";
-          } else notice = "Можно загрузить только PDF или PowerPoint.";
-          showCourses();
+            showFeedback("Не удалось нарисовать слайды. Закройте PowerPoint и загрузите файл ещё раз.", place);
+          } else {
+            showFeedback("Можно загрузить только PDF или PowerPoint.", place);
+          }
+        }, function () {
+          input.disabled = false;
+          showFeedback("Не удалось сохранить.", place);
         });
       };
       reader.readAsDataURL(file);

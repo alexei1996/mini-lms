@@ -55,6 +55,13 @@ class GradebookTest(unittest.TestCase):
         edited["questions"][0]["options"][1]["correct"] = True
         self.assertFalse(gradebook.continues_sheet(original, edited))
 
+    def test_stored_edition_keeps_the_sheet_after_a_rename(self):
+        test = sample_test()
+        test["gradeEdition"] = "frozen-edition"
+        test["title"] = "Тема 2"
+        payload = gradebook.grade_payload("Курс", test, "Анна", 1)
+        self.assertEqual(payload["edition"], "frozen-edition")
+
     def test_centering_a_picture_keeps_the_sheet(self):
         original = sample_test()
         centered = sample_test()
